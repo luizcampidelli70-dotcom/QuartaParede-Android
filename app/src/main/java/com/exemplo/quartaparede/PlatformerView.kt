@@ -12,7 +12,9 @@ import android.view.View
 class PlatformerView(
     context: Context,
     private val elogioPapelDeParede: String,
-    private val onRevelarHome: () -> Unit
+    private val modoOverlay: Boolean,
+    private val onRevelarHome: () -> Unit,
+    private val onFechar: () -> Unit
 ) : View(context) {
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -36,11 +38,15 @@ class PlatformerView(
     private var movendoEsq = false
     private var movendoDir = false
 
-    private var alphaFundoFalso = 255
-    private var paredeQuebrada = false
-    private var mostrouElogio = false
-    private var homeAcionada = false
-    private var mensagemAtual = "Pule ate o bloco brilhante para quebrar a parede!"
+    private var alphaFundoFalso = if (modoOverlay) 0 else 255
+    private var paredeQuebrada = modoOverlay
+    private var mostrouElogio = modoOverlay
+    private var homeAcionada = modoOverlay
+    private var mensagemAtual = if (modoOverlay) {
+        "Haha! Agora eu estou em cima da sua tela inicial real!"
+    } else {
+        "Pule ate o bloco brilhante para quebrar a parede!"
+    }
 
     private val plataformas = mutableListOf<RectF>()
     private var blocoParede = RectF()
@@ -50,6 +56,7 @@ class PlatformerView(
     private var btnEsq = RectF()
     private var btnDir = RectF()
     private var btnPulo = RectF()
+    private var btnFechar = RectF()
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
@@ -71,6 +78,7 @@ class PlatformerView(
             btnEsq = RectF(40f, btnY, 40f + btnSize, btnY + btnSize)
             btnDir = RectF(70f + btnSize, btnY, 70f + btnSize * 2f, btnY + btnSize)
             btnPulo = RectF(w - btnSize - 40f, btnY, w - 40f, btnY + btnSize)
+            btnFechar = RectF(w - 110f, 95f, w - 50f, 155f)
             inicializado = true
         }
     }
@@ -101,12 +109,14 @@ class PlatformerView(
             canvas.drawText("!", blocoParede.centerX(), blocoParede.centerY() + 12f, textPaint)
         }
 
-        // Portal para a tela inicial real
-        paint.color = if (paredeQuebrada) Color.rgb(76, 175, 80) else Color.argb(90, 76, 175, 80)
-        canvas.drawRoundRect(portalHome, 20f, 20f, paint)
-        textPaint.color = Color.WHITE
-        textPaint.textSize = 26f
-        canvas.drawText("HOME", portalHome.centerX(), portalHome.centerY() + 8f, textPaint)
+        // Portal para a tela inicial real (so aparece antes do overlay)
+        if (!modoOverlay) {
+            paint.color = if (paredeQuebrada) Color.rgb(76, 175, 80) else Color.argb(90, 76, 175, 80)
+            canvas.drawRoundRect(portalHome, 20f, 20f, paint)
+            textPaint.color = Color.WHITE
+            textPaint.textSize = 26f
+            canvas.drawText("HOME", portalHome.centerX(), portalHome.centerY() + 8f, textPaint)
+        }
 
         // Jogador
         paint.color = Color.rgb(0, 229, 255)
@@ -117,7 +127,16 @@ class PlatformerView(
         canvas.drawRoundRect(40f, 80f, width - 40f, 210f, 24f, 24f, paint)
         textPaint.color = Color.WHITE
         textPaint.textSize = 30f
-        desenharTextoQuebrado(canvas, mensagemAtual, width / 2f, 130f, width - 100f)
+        desenharTextoQuebrado(canvas, mensagemAtual, width / 2f - 20f, 130f, width - 170f)
+
+        // Botao X para fechar
+        if (modoOverlay) {
+            paint.color = Color.argb(210, 220, 53, 69)
+            canvas.drawRoundRect(btnFechar, 16f, 16f, paint)
+            textPaint.color = Color.WHITE
+            textPaint.textSize = 32f
+            canvas.drawText("X", btnFechar.centerX(), btnFechar.centerY() + 11f, textPaint)
+        }
 
         // Controles de toque
         desenharBotao(canvas, btnEsq, "<")
@@ -156,7 +175,6 @@ class PlatformerView(
 
         val corpo = RectF(playerX, playerY, playerX + playerSize, playerY + playerSize)
 
-        // Colisao com o bloco que quebra a quarta parede
         if (!paredeQuebrada && RectF.intersects(corpo, blocoParede)) {
             paredeQuebrada = true
             mensagemAtual = "Opa... quebrei o fundo do jogo!"
@@ -170,11 +188,10 @@ class PlatformerView(
             }
         }
 
-        // Colisao com o portal para a tela inicial real
-        if (paredeQuebrada && !homeAcionada && RectF.intersects(corpo, portalHome)) {
+        if (!modoOverlay && paredeQuebrada && !homeAcionada && RectF.intersects(corpo, portalHome)) {
             homeAcionada = true
-            mensagemAtual = "Indo para sua tela inicial real..."
-            postDelayed({ onRevelarHome() }, 900L)
+            mensagemAtual = "Trazendo sua tela inicial para baixo..."
+            postDelayed({ onRevelarHome() }, 700L)
         }
     }
 
@@ -218,6 +235,10 @@ class PlatformerView(
         for (i in 0 until event.pointerCount) {
             val x = event.getX(i)
             val y = event.getY(i)
+            if (modoOverlay && action == MotionEvent.ACTION_DOWN && btnFechar.contains(x, y)) {
+                onFechar()
+                return true
+            }
             if (btnEsq.contains(x, y)) esq = true
             if (btnDir.contains(x, y)) dir = true
             if ((action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) &&
