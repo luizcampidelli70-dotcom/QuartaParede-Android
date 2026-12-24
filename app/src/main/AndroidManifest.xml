@@ -20,5 +20,9 @@
             </intent-filter>
         </activity>
 
+        <service
+            android:name=".OverlayGameService"
+            android:exported="false" />
+
     </application>
 </manifest>
